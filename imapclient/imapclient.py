@@ -42,6 +42,12 @@ __all__ = [
     "FLAGGED",
     "DRAFT",
     "RECENT",
+    "ALL",
+    "ARCHIVE",
+    "DRAFTS",
+    "JUNK",
+    "SENT",
+    "TRASH",
     "literal",
 ]
 
