@@ -12,6 +12,7 @@ from datetime import datetime
 from select import POLLIN
 from unittest.mock import Mock, patch, sentinel
 
+import imapclient
 from imapclient.exceptions import CapabilityError, IMAPClientError, ProtocolError
 from imapclient.fixed_offset import FixedOffset
 from imapclient.imapclient import (
@@ -332,6 +333,17 @@ class TestFindSpecialFolder(IMAPClientTest):
         folder = self.client.find_special_folder(b"\\Sent")
 
         self.assertEqual(folder, "Sent Items")
+
+    def test_special_folder_flags_exported_by_package(self):
+        for name, flag in [
+            ("ALL", rb"\All"),
+            ("ARCHIVE", rb"\Archive"),
+            ("DRAFTS", rb"\Drafts"),
+            ("JUNK", rb"\Junk"),
+            ("SENT", rb"\Sent"),
+            ("TRASH", rb"\Trash"),
+        ]:
+            self.assertEqual(getattr(imapclient, name, None), flag, name)
 
 
 class TestSelectFolder(IMAPClientTest):
