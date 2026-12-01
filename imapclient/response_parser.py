@@ -204,8 +204,8 @@ def _convert_INTERNALDATE(
 def _convert_ENVELOPE(
     envelope_response: _Atom, normalise_times: bool = True
 ) -> Envelope:
-    if TYPE_CHECKING:
-        assert isinstance(envelope_response, tuple)
+    if not isinstance(envelope_response, tuple) or len(envelope_response) < 10:
+        raise ProtocolError("Invalid ENVELOPE: %r" % (envelope_response,))
     dt = None
     if envelope_response[0]:
         try:
