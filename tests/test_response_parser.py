@@ -604,6 +604,19 @@ class TestParseFetchResponse(unittest.TestCase):
             ),
         )
 
+    def test_ENVELOPE_malformed(self):
+        for envelope in (
+            b"NIL",
+            b'("date" "subject" NIL NIL NIL NIL NIL NIL NIL)',
+        ):
+            with self.subTest(envelope=envelope):
+                self.assertRaisesRegex(
+                    ProtocolError,
+                    "Invalid ENVELOPE",
+                    parse_fetch_response,
+                    [b"1 (ENVELOPE " + envelope + b")"],
+                )
+
     def test_ENVELOPE_with_empty_addresses(self):
         envelope_str = (
             b"1 (ENVELOPE ( "
