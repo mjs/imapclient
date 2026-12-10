@@ -264,8 +264,9 @@ def atom(src: TokenSource, token: bytes) -> _Atom:
         return parse_tuple(src)
     if token == b"NIL":
         return None
-    if token[:1] == b"{":
-        literal_len = int(token[1:-1])
+    if token[:1] == b"{" or token[:2] == b"~{":
+        # "~{n}" is a literal8 (RFC 3516), used eg. for BINARY[] data.
+        literal_len = int(token[token.index(b"{") + 1 : -1])
         literal_text = src.current_literal
         if literal_text is None:
             raise ProtocolError("No literal corresponds to %r" % token)
