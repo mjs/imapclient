@@ -337,6 +337,21 @@ class TestParseFetchResponse(unittest.TestCase):
             {31710: {b"BODY[HEADER.FIELDS (FROM SUBJECT)]": header_text, b"SEQ": 123}},
         )
 
+    def test_flag_with_unclosed_square_bracket(self):
+        # A keyword such as "a[b" followed by a BODY[...] item
+        self.assertEqual(
+            parse_fetch_response(
+                [(b"1 (UID 5 FLAGS (\\Seen a[b) BODY[TEXT] {6}", b"hello\n"), b")"]
+            ),
+            {
+                5: {
+                    b"FLAGS": (b"\\Seen", b"a[b"),
+                    b"BODY[TEXT]": b"hello\n",
+                    b"SEQ": 1,
+                }
+            },
+        )
+
     def test_BODY(self):
         self.check_BODYish_single_part(b"BODY")
         self.check_BODYish_multipart(b"BODY")
