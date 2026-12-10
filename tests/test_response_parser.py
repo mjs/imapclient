@@ -158,6 +158,16 @@ class TestParseResponse(unittest.TestCase):
         response = [(b'(12 "foo" {18}', literal_text), b")"]
         self._test(response, (12, b"foo", literal_text))
 
+    def test_literal8(self):
+        literal_text = b"a\x00b\r\n"
+        self._test([(b"~{5}", literal_text)], literal_text)
+        self._test([(b"(12 ~{5}", literal_text), b")"], (12, literal_text))
+
+    def test_bad_literal8(self):
+        self._test_parse_error(
+            [(b"~{99}", b"abc")], "Expecting literal of size 99, got 3"
+        )
+
     def test_quoted_specials(self):
         self._test(rb'"\"foo bar\""', b'"foo bar"')
         self._test(rb'"foo \"bar\""', b'foo "bar"')
@@ -320,6 +330,15 @@ class TestParseFetchResponse(unittest.TestCase):
         self.assertEqual(
             parse_fetch_response([(b"1 (BODY[TEXT] {11}", b"Hi there.\r\n"), b")"]),
             {1: {b"BODY[TEXT]": b"Hi there.\r\n", b"SEQ": 1}},
+        )
+
+    def test_BINARY_literal8(self):
+        # Servers send BINARY[] data as a literal8 (RFC 3516)
+        self.assertEqual(
+            parse_fetch_response(
+                [(b"1 (UID 5 BINARY[1] ~{3}", b"a\x00c"), b" FLAGS (\\Seen))"]
+            ),
+            {5: {b"BINARY[1]": b"a\x00c", b"FLAGS": (b"\\Seen",), b"SEQ": 1}},
         )
 
     def test_BODY_HEADER_FIELDS(self):
