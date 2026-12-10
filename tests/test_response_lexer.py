@@ -72,6 +72,33 @@ class TestTokenSource(unittest.TestCase):
         self.check([b"(aaa[bbb)"], [b"(", b"aaa[bbb", b")"])
         self.check([b"aaa[bbb[ccc]"], [b"aaa[bbb[ccc]"])
 
+    def test_unmatched_square_bracket_inside_atom_in_list(self):
+        # The "]" of a later token must not be used to close the "["
+        self.check(
+            [b"(aaa[bbb) ccc[ddd]"],
+            [b"(", b"aaa[bbb", b")", b"ccc[ddd]"],
+        )
+        self.check(
+            [b"((aaa[bbb)) ccc[ddd]"],
+            [b"(", b"(", b"aaa[bbb", b")", b")", b"ccc[ddd]"],
+        )
+        self.check([b"aaa[bbb (ccc) ddd]"], [b"aaa[bbb (ccc) ddd]"])
+
+    def test_quoted_strings_in_square_brackets_inside_atom(self):
+        self.check(
+            [b'(BODY[HEADER.FIELDS ("a)b" C)] x)'],
+            [b"(", b'BODY[HEADER.FIELDS ("a)b" C)]', b"x", b")"],
+        )
+        self.check(
+            [b'(BODY[HEADER.FIELDS ("a]b")] x)'],
+            [b"(", b'BODY[HEADER.FIELDS ("a]b")]', b"x", b")"],
+        )
+        self.check([b'(aaa[bbb "c]")'], [b"(", b"aaa[bbb", b'"c]"', b")"])
+        self.check(
+            [rb'(BODY[HEADER.FIELDS ("a\")b" C)] x)'],
+            [b"(", rb'BODY[HEADER.FIELDS ("a\")b" C)]', b"x", b")"],
+        )
+
     def test_literal(self):
         source = TokenSource([(b"abc {7}", b"foo bar"), b")"])
         tokens = iter(source)

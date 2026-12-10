@@ -25,6 +25,8 @@ BACKSLASH = ord("\\")
 OPEN_SQUARE = ord("[")
 CLOSE_SQUARE = ord("]")
 DOUBLE_QUOTE = ord('"')
+OPEN_PAREN = ord("(")
+CLOSE_PAREN = ord(")")
 
 
 class TokenSource:
@@ -83,12 +85,35 @@ class Lexer:
         A "[" inside an atom doesn't need one (eg. the mailbox name
         foo[bar). If there is none, everything read is pushed back and
         the "[" stays an ordinary character of the atom.
+
+        The search stops at a ")" that closes a list the "[" is in, as
+        the "]" can't be after it. Otherwise "a[b) BODY[TEXT]" would be
+        read as one token. Quoted strings are skipped.
         """
         section = bytearray()
+        depth = 0
+        in_quotes = False
+        escaped = False
         for nextchar in stream_i:
             section.append(nextchar)
-            if nextchar == CLOSE_SQUARE:
+            if in_quotes:
+                # Parentheses and "]" inside a quoted string don't count
+                if escaped:
+                    escaped = False
+                elif nextchar == BACKSLASH:
+                    escaped = True
+                elif nextchar == DOUBLE_QUOTE:
+                    in_quotes = False
+            elif nextchar == DOUBLE_QUOTE:
+                in_quotes = True
+            elif nextchar == CLOSE_SQUARE:
                 return section
+            elif nextchar == OPEN_PAREN:
+                depth += 1
+            elif nextchar == CLOSE_PAREN:
+                if depth == 0:
+                    break
+                depth -= 1
         for nextchar in reversed(section):
             stream_i.push(nextchar)
         return bytearray()
