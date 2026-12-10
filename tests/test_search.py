@@ -61,6 +61,29 @@ class TestSearch(TestSearchBase):
         self.client.search(["TEXT", "foo bar"])
         self.check_call([b"TEXT", _quoted(b'"foo bar"')])
 
+    def test_quoting_specials(self):
+        # Without quotes the server would wait for a literal after "{3}"
+        # or reject the parentheses and the tab.
+        self.client.search(
+            ["SUBJECT", "{3}", "TEXT", "a(b", "FROM", "x)", "TO", "a\tb"]
+        )
+        self.check_call(
+            [
+                b"SUBJECT",
+                b'"{3}"',
+                b"TEXT",
+                b'"a(b"',
+                b"FROM",
+                b'"x)"',
+                b"TO",
+                b'"a\tb"',
+            ]
+        )
+
+    def test_no_quoting_of_sequence_sets(self):
+        self.client.search(["UID", "1:*,5", "SUBJECT", "100%"])
+        self.check_call([b"UID", b"1:*,5", b"SUBJECT", b"100%"])
+
     def test_zero_length_quoting(self):
         # Zero-length strings should be quoted
         self.client.search(["HEADER", "List-Id", ""])
