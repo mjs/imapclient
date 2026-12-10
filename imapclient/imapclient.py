@@ -1918,6 +1918,12 @@ class literal(bytes):
 _literal = literal  # old private name, kept for callers that imported it
 
 
+# Space, control characters and the atom-specials that can't appear in
+# a search key or argument without quoting. An unquoted "{n}" at the end
+# of a value is read by the server as a literal it must wait for.
+_needs_quoting = re.compile(rb"[\x00-\x20\x7f(){]").search
+
+
 class _quoted(bytes):
     """
     This class holds a quoted bytes value which provides access to the
@@ -1931,6 +1937,9 @@ class _quoted(bytes):
         """Maybe quote a bytes value.
 
         If the input requires no quoting it is returned unchanged.
+        Quoting is required for an empty value and for one containing
+        a space, a control character, "(", ")", "{", '"' or "\\".
+        ("*" and "%" are left alone as "*" is used in sequence sets.)
 
         If quoting is required a *_quoted* instance is returned. This
         holds the quoted version of the input while also providing
@@ -1938,7 +1947,7 @@ class _quoted(bytes):
         """
         quoted = original.replace(b"\\", b"\\\\")
         quoted = quoted.replace(b'"', b'\\"')
-        if quoted != original or b" " in quoted or not quoted:
+        if quoted != original or not quoted or _needs_quoting(quoted):
             out = cls(b'"' + quoted + b'"')
             out.original = original
             return out
