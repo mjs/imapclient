@@ -709,6 +709,9 @@ class TestParseFetchResponse(unittest.TestCase):
             "undisclosed-recipients",
         )
 
+        # the address that ends an RFC 3501 group
+        self.assertEqual(str(Address(None, None, None, None)), "")
+
     @patch("imapclient.util.logger")
     def test_Address_str_ignores_encoding_error(self, mock_logger):
         self.assertEqual(

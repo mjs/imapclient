@@ -99,7 +99,8 @@ class Address:
         if self.mailbox and self.host:
             address = to_unicode(self.mailbox) + "@" + to_unicode(self.host)
         else:
-            address = to_unicode(self.mailbox or self.host)
+            # both are None in the address that ends an RFC 3501 group
+            address = to_unicode(self.mailbox or self.host or "")
 
         return formataddr((to_unicode(self.name), address))
 
