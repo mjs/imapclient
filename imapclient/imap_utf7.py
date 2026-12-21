@@ -91,9 +91,17 @@ def decode(s: Union[bytes, str]) -> str:
         else:
             res.append(chr(c))
 
-    # Decode the remaining buffer if any
+    # A shift sequence must be terminated by '-'; a trailing '&' (or an
+    # unterminated sequence like '&Jjo') is malformed. Without this check
+    # a bare '&' silently decodes to '+' via the UTF-7 codec.
     if b64_buffer:
-        res.append(base64_utf7_decode(b64_buffer[1:]))
+        raise UnicodeDecodeError(
+            "utf-7",
+            s,
+            len(s) - len(b64_buffer),
+            len(s),
+            "unterminated shift sequence",
+        )
 
     return "".join(res)
 

@@ -48,3 +48,8 @@ class IMAP4UTF7TestCase(unittest.TestCase):
         self.assertEqual(encode("&"), b"&-")
         self.assertEqual(encode("&"), b"&-")
         self.assertEqual(decode(b"&-"), "&")
+
+    def test_decode_unterminated_shift(self):
+        for bad in (b"&", b"foo&", b"&-&", b"&Jjo"):
+            with self.assertRaises(UnicodeDecodeError):
+                decode(bad)
