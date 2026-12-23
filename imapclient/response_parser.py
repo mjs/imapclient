@@ -71,16 +71,22 @@ def parse_message_list(data: List[Union[bytes, str]]) -> SearchIds:
     extra = message_data[m.end(1) :]
     if extra:
         for item in parse_response([extra.encode("ascii")]):
-            if (
+            if isinstance(item, int):
+                ids.append(item)
+            elif (
                 isinstance(item, tuple)
                 and len(item) == 2
-                and cast(bytes, item[0]).lower() == b"modseq"
+                and isinstance(item[0], bytes)
+                and item[0].lower() == b"modseq"
+                and isinstance(item[1], int)
             ):
-                if TYPE_CHECKING:
-                    assert isinstance(item[1], int)
                 ids.modseq = item[1]
-            elif isinstance(item, int):
-                ids.append(item)
+            else:
+                # A SEARCH response contains only message ids and an
+                # optional MODSEQ section (RFC 4551). Anything else is
+                # malformed and must not be silently dropped, as that
+                # could hide ids the server actually returned.
+                raise ValueError("unexpected message list format")
     return ids
 
 
