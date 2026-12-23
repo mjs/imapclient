@@ -151,8 +151,8 @@ def parse_fetch_response(
         uid = None
         for i in range(0, len(msg_response), 2):
             msg_attribute = msg_response[i]
-            if TYPE_CHECKING:
-                assert isinstance(msg_attribute, bytes)
+            if not isinstance(msg_attribute, bytes):
+                raise ProtocolError("bad FETCH attribute: %s" % repr(msg_attribute))
             word = msg_attribute.upper()
             value = msg_response[i + 1]
 
@@ -167,9 +167,16 @@ def parse_fetch_response(
             elif word == b"ENVELOPE":
                 msg_data[word] = _convert_ENVELOPE(value, normalise_times)
             elif word in (b"BODY", b"BODYSTRUCTURE"):
-                if TYPE_CHECKING:
-                    assert isinstance(value, tuple)
-                msg_data[word] = BodyData.create(value)
+                if not isinstance(value, tuple) or not value:
+                    raise ProtocolError(
+                        "Invalid %s: %s" % (word.decode("ascii"), repr(value))
+                    )
+                try:
+                    msg_data[word] = BodyData.create(value)
+                except ValueError:
+                    raise ProtocolError(
+                        "Invalid %s: %s" % (word.decode("ascii"), repr(value))
+                    )
             else:
                 msg_data[word] = value
 
@@ -190,12 +197,13 @@ def _int_or_error(value: _Atom, error_text: str) -> int:
 def _convert_INTERNALDATE(
     date_string: _Atom, normalise_times: bool = True
 ) -> Optional[datetime.datetime]:
-    if date_string is None:
+    if not isinstance(date_string, bytes):
+        # NIL, or a malformed non-string value. Either way there is no
+        # usable date, matching how unparseable date strings are
+        # handled below.
         return None
 
     try:
-        if TYPE_CHECKING:
-            assert isinstance(date_string, bytes)
         return parse_to_datetime(date_string, normalise=normalise_times)
     except ValueError:
         return None
@@ -232,12 +240,14 @@ def _convert_ENVELOPE(
     for addr_list in envelope_response[2:8]:
         addrs = []
         if addr_list:
-            if TYPE_CHECKING:
-                assert isinstance(addr_list, tuple)
+            if not isinstance(addr_list, tuple):
+                raise ProtocolError("Invalid ENVELOPE: %r" % (envelope_response,))
             for addr_tuple in addr_list:
-                if TYPE_CHECKING:
-                    assert isinstance(addr_tuple, tuple)
                 if addr_tuple:
+                    if not isinstance(addr_tuple, tuple) or len(addr_tuple) != 4:
+                        raise ProtocolError(
+                            "Invalid ENVELOPE: %r" % (envelope_response,)
+                        )
                     if TYPE_CHECKING:
                         addr_tuple = cast(Tuple[bytes, bytes, bytes, bytes], addr_tuple)
                     addrs.append(Address(*addr_tuple))

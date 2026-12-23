@@ -285,6 +285,32 @@ class TestParseFetchResponse(unittest.TestCase):
     def test_bad_UID(self):
         self.assertRaises(ProtocolError, parse_fetch_response, [b"(UID X)"])
 
+    def test_bad_attribute_name(self):
+        # The attribute name must be an atom; anything else is a
+        # malformed response, not something to crash on with
+        # AttributeError.
+        for resp in (b"1 (123 456)", b"1 (NIL x)", b"1 ((UID) 123)"):
+            with self.subTest(resp=resp):
+                self.assertRaises(ProtocolError, parse_fetch_response, [resp])
+
+    def test_BODY_malformed(self):
+        for resp in (
+            b"1 (BODY ())",
+            b"1 (BODYSTRUCTURE ())",
+            b"1 (BODY NIL)",
+            b"1 (BODY 123)",
+            # A bare string used to be silently turned into a tuple of
+            # its byte values.
+            b'1 (BODY "text")',
+            # Multipart body with no subtype: the last part used to be
+            # duplicated as the subtype.
+            b'1 (BODY (("text" "plain") ("text" "html")))',
+            # Empty nested part.
+            b'1 (BODY (() "mixed"))',
+        ):
+            with self.subTest(resp=resp):
+                self.assertRaises(ProtocolError, parse_fetch_response, [resp])
+
     def test_FLAGS(self):
         self.assertEqual(
             parse_fetch_response([rb"23 (FLAGS (\Seen Stuff))"]),
@@ -627,6 +653,12 @@ class TestParseFetchResponse(unittest.TestCase):
         for envelope in (
             b"NIL",
             b'("date" "subject" NIL NIL NIL NIL NIL NIL NIL)',
+            # Address list is not a list of address tuples.
+            b'("date" "subject" "notalist" NIL NIL NIL NIL NIL NIL NIL)',
+            # Address tuple with too few fields.
+            b'("date" "subject" (("name" NIL "box")) NIL NIL NIL NIL NIL NIL NIL)',
+            # Address entry is a string, not a tuple.
+            b'("date" "subject" ("notatuple") NIL NIL NIL NIL NIL NIL NIL)',
         ):
             with self.subTest(envelope=envelope):
                 self.assertRaisesRegex(
@@ -696,6 +728,12 @@ class TestParseFetchResponse(unittest.TestCase):
 
     def test_INTERNALDATE_NIL(self):
         out = parse_fetch_response([b"1 (INTERNALDATE NIL)"])
+        self.assertEqual(out[1][b"INTERNALDATE"], None)
+
+    def test_INTERNALDATE_not_a_string(self):
+        # Like an unparseable date string, a non-string INTERNALDATE
+        # yields None rather than crashing the whole FETCH parse.
+        out = parse_fetch_response([b"1 (INTERNALDATE 123)"])
         self.assertEqual(out[1][b"INTERNALDATE"], None)
 
     def test_mixed_types(self):
