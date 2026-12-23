@@ -234,6 +234,30 @@ class TestParseMessageList(unittest.TestCase):
         self.assertSequenceEqual(out, [1, 2, 3, 4])
         self.assertEqual(out.modseq, 9)
 
+    def test_unexpected_token(self):
+        # Anything other than message ids and a MODSEQ section is a
+        # malformed SEARCH response and must not be silently dropped.
+        for data in [b"1 2 garbage 3", b"1 NIL", b'1 "2"', b"1 -2"]:
+            with self.subTest(data=data):
+                with self.assertRaisesRegex(
+                    ValueError, "unexpected message list format"
+                ):
+                    parse_message_list([data])
+
+    def test_malformed_modseq(self):
+        for data in [
+            b"1 2 (MODSEQ abc)",
+            b"1 2 (MODSEQ)",
+            b"1 2 (MODSEQ 1 2)",
+            b"1 2 (FOO 9)",
+            b"1 (1 2)",
+        ]:
+            with self.subTest(data=data):
+                with self.assertRaisesRegex(
+                    ValueError, "unexpected message list format"
+                ):
+                    parse_message_list([data])
+
 
 class TestParseFetchResponse(unittest.TestCase):
     def test_basic(self):
