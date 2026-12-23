@@ -5,7 +5,7 @@
 import dataclasses
 import datetime
 from email.utils import formataddr
-from typing import Any, List, Optional, Tuple, TYPE_CHECKING, Union
+from typing import Any, List, Optional, Tuple, Union
 
 from .typing_imapclient import _Atom
 from .util import to_unicode
@@ -129,19 +129,26 @@ class BodyData(_BodyDataType):
 
     @classmethod
     def create(cls, response: Tuple[_Atom, ...]) -> "BodyData":
+        if not response:
+            raise ValueError("empty BODY response")
         # In case of multipart messages we will see at least 2 tuples
         # at the start. Nest these in to a list so that the returned
         # response tuple always has a consistent number of elements
         # regardless of whether the message is multipart or not.
         if isinstance(response[0], tuple):
-            # Multipart, find where the message part tuples stop
+            # Multipart, find where the message part tuples stop. The
+            # part tuples are followed by the media subtype string;
+            # without one the response is malformed (previously the
+            # last part was duplicated in its place).
             parts = []
             for i, part in enumerate(response):
                 if isinstance(part, bytes):
                     break
-                if TYPE_CHECKING:
-                    assert isinstance(part, tuple)
+                if not isinstance(part, tuple):
+                    raise ValueError("malformed multipart BODY response")
                 parts.append(part)
+            else:
+                raise ValueError("multipart BODY response without subtype")
             # The runtime representation of BodyData mixes converted
             # BodyData/list items with raw, not-yet-converted response
             # atoms. _BodyDataType can't precisely express this shape, so
