@@ -1,4 +1,3 @@
-import imaplib
 import select
 import socket
 import ssl
@@ -9,7 +8,9 @@ from contextlib import contextmanager
 from pathlib import Path
 from unittest.mock import patch
 
+from imapclient.imap4 import IMAP4WithTimeout
 from imapclient.imapclient import IMAPClient, SocketTimeout
+from imapclient.tls import IMAP4_TLS
 
 
 class IdleSocketTests(unittest.TestCase):
@@ -42,7 +43,8 @@ class IdleSocketTests(unittest.TestCase):
                     client_sock.do_handshake()
                     handshake.result(timeout=2)
             stream = client_sock.makefile("rb")
-            imap = imaplib.IMAP4.__new__(imaplib.IMAP4)
+            imap_class = IMAP4_TLS if tls else IMAP4WithTimeout
+            imap = imap_class.__new__(imap_class)
             imap.sock = client_sock
             if sys.version_info < (3, 14):
                 imap.file = stream
@@ -103,25 +105,49 @@ class IdleSocketTests(unittest.TestCase):
                                 )
                             self.assertEqual(client.socket().gettimeout(), 1.25)
 
-    def test_partial_response_keeps_reader_behavior(self):
+    def test_partial_response_is_kept_for_next_check(self):
         for poll in self.modes():
-            for buffered in (False, True):
-                with self.subTest(poll=poll, buffered=buffered):
-                    with self.connection(buffered=buffered) as (client, peer):
+            for tls in (False, True):
+                with self.subTest(poll=poll, tls=tls):
+                    with self.connection(tls) as (client, peer):
+                        with patch("imapclient.imapclient.POLL_SUPPORT", poll):
+                            peer.sendall(b"* 1 EXISTS\r\n* 91 FETCH (FLAGS (")
+                            self.assertEqual(
+                                client.idle_check(timeout=0.05), [(1, b"EXISTS")]
+                            )
+                            peer.sendall(b"\\Seen)")
+                            self.assertEqual(client.idle_check(timeout=0.05), [])
+                            peer.sendall(b")\r\n* 2 EXISTS\r\n")
+                            self.assertEqual(
+                                client.idle_check(timeout=0.05),
+                                [
+                                    (91, b"FETCH", (b"FLAGS", (b"\\Seen",))),
+                                    (2, b"EXISTS"),
+                                ],
+                            )
+                        self.assertEqual(client.socket().gettimeout(), 1.25)
+
+    def test_partial_response_is_kept_for_blocking_read(self):
+        for tls in (False, True):
+            with self.subTest(tls=tls):
+                with self.connection(tls) as (client, peer):
+                    peer.sendall(b"* 1 EX")
+                    self.assertEqual(client.idle_check(timeout=0.05), [])
+                    peer.sendall(b"ISTS\r\n* 2 EXISTS\r\n")
+                    self.assertEqual(client._imap.readline(), b"* 1 EXISTS\r\n")
+                    self.assertEqual(client._imap.readline(), b"* 2 EXISTS\r\n")
+
+    def test_peer_closed_after_partial_response(self):
+        for poll in self.modes():
+            for tls in (False, True):
+                with self.subTest(poll=poll, tls=tls):
+                    with self.connection(tls) as (client, peer):
                         peer.sendall(b"* 1 EX")
                         with patch("imapclient.imapclient.POLL_SUPPORT", poll):
-                            if buffered or sys.version_info < (3, 14):
-                                with self.assertRaisesRegex(
-                                    IMAPClient.AbortError, "unterminated line"
-                                ):
-                                    client.idle_check(timeout=0.05)
-                            else:
-                                self.assertEqual(client.idle_check(timeout=0.05), [])
-                                peer.sendall(b"ISTS\r\n")
-                                self.assertEqual(
-                                    client.idle_check(timeout=0.05), [(1, b"EXISTS")]
-                                )
-                        self.assertEqual(client.socket().gettimeout(), 1.25)
+                            self.assertEqual(client.idle_check(timeout=0.05), [])
+                            peer.close()
+                            with self.assertRaises(IMAPClient.AbortError):
+                                client.idle_check(timeout=0.05)
 
     def test_data_after_empty_read_is_not_consumed(self):
         for poll in self.modes():

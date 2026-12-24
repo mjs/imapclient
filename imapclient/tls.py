@@ -7,10 +7,11 @@ This module contains IMAPClient's functionality related to Transport
 Layer Security (TLS a.k.a. SSL).
 """
 
-import imaplib
 import socket
 import ssl
 from typing import Optional
+
+from .imap4 import ResumableIMAP4
 
 
 def create_default_context() -> ssl.SSLContext:
@@ -26,7 +27,7 @@ def wrap_socket(
     return ssl_context.wrap_socket(sock, server_hostname=host)
 
 
-class IMAP4_TLS(imaplib.IMAP4):
+class IMAP4_TLS(ResumableIMAP4):
     """IMAP4 client class for TLS/SSL connections.
 
     Adapted from imaplib.IMAP4_SSL.
