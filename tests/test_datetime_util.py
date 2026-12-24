@@ -2,8 +2,11 @@
 # Released subject to the New BSD License
 # Please see http://en.wikipedia.org/wiki/BSD_licenses
 
+import os
+import time
 import unittest
-from datetime import date, datetime
+from contextlib import contextmanager
+from datetime import date, datetime, timezone
 from unittest.mock import patch
 
 from imapclient.datetime_util import (
@@ -13,6 +16,26 @@ from imapclient.datetime_util import (
     parse_to_datetime,
 )
 from imapclient.fixed_offset import FixedOffset
+
+
+@contextmanager
+def system_timezone(tz):
+    """Run the block with the TZ environment variable set to tz."""
+    old = os.environ.get("TZ")
+    os.environ["TZ"] = tz
+    time.tzset()
+    try:
+        yield
+    finally:
+        if old is None:
+            del os.environ["TZ"]
+        else:
+            os.environ["TZ"] = old
+        time.tzset()
+
+
+# US Eastern time: UTC-5, or UTC-4 while DST is in effect.
+EASTERN = "EST+05EDT,M3.2.0,M11.1.0"
 
 
 class TestParsing(unittest.TestCase):
@@ -59,16 +82,55 @@ class TestParsing(unittest.TestCase):
         self.assertRaises(ValueError, parse_to_datetime, b"ABC")
 
 
+@unittest.skipUnless(hasattr(time, "tzset"), "needs time.tzset()")
+class TestNormaliseAcrossDST(unittest.TestCase):
+    def test_uses_offset_in_effect_at_the_date(self):
+        # The local offset is that of the parsed date, not of today.
+        with system_timezone(EASTERN):
+            self.assertEqual(
+                parse_to_datetime(b"17-Jan-2026 12:00:00 +0000"),
+                datetime(2026, 1, 17, 7, 0, 0),
+            )
+            self.assertEqual(
+                parse_to_datetime(b"17-Jul-2026 12:00:00 +0000"),
+                datetime(2026, 7, 17, 8, 0, 0),
+            )
+
+    def test_datetime_to_native(self):
+        with system_timezone(EASTERN):
+            dt = datetime(2026, 7, 17, 12, 0, 0, tzinfo=timezone.utc)
+            self.assertEqual(datetime_to_native(dt), datetime(2026, 7, 17, 8, 0, 0))
+
+
 class TestDatetimeToINTERNALDATE(unittest.TestCase):
     def test_with_timezone(self):
         dt = datetime(2009, 1, 2, 3, 4, 5, 0, FixedOffset(2 * 60 + 30))
         self.assertEqual(datetime_to_INTERNALDATE(dt), "02-Jan-2009 03:04:05 +0230")
 
-    @patch("imapclient.datetime_util.FixedOffset.for_system")
-    def test_without_timezone(self, for_system):
-        dt = datetime(2009, 1, 2, 3, 4, 5, 0)
-        for_system.return_value = FixedOffset(-5 * 60)
+    @unittest.skipUnless(hasattr(time, "tzset"), "needs time.tzset()")
+    def test_without_timezone(self):
+        with system_timezone(EASTERN):
+            dt = datetime(2009, 1, 2, 3, 4, 5, 0)
+            self.assertEqual(datetime_to_INTERNALDATE(dt), "02-Jan-2009 03:04:05 -0500")
 
+    @unittest.skipUnless(hasattr(time, "tzset"), "needs time.tzset()")
+    def test_without_timezone_during_DST(self):
+        # The offset sent is the one in effect at dt, not today's.
+        with system_timezone(EASTERN):
+            dt = datetime(2009, 7, 2, 3, 4, 5, 0)
+            self.assertEqual(datetime_to_INTERNALDATE(dt), "02-Jul-2009 03:04:05 -0400")
+
+    @patch("imapclient.datetime_util.FixedOffset.for_system")
+    def test_without_timezone_fallback(self, for_system):
+        # If the platform can't give the local offset for dt, today's is used.
+        class NoLocalOffset(datetime):
+            def astimezone(self, tz=None):
+                if tz is None:
+                    raise OverflowError
+                return super().astimezone(tz)
+
+        for_system.return_value = FixedOffset(-5 * 60)
+        dt = NoLocalOffset(2009, 1, 2, 3, 4, 5, 0)
         self.assertEqual(datetime_to_INTERNALDATE(dt), "02-Jan-2009 03:04:05 -0500")
 
 

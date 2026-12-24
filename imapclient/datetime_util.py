@@ -37,7 +37,24 @@ def parse_to_datetime(timestamp: bytes, normalise: bool = True) -> datetime:
 
 
 def datetime_to_native(dt: datetime) -> datetime:
-    return dt.astimezone(FixedOffset.for_system()).replace(tzinfo=None)
+    return _to_local(dt).replace(tzinfo=None)
+
+
+def _to_local(dt: datetime) -> datetime:
+    """Convert dt to the system's local time zone.
+
+    The UTC offset used is the one in effect at dt, so DST is taken
+    into account for dates on the other side of a DST change. A naive
+    dt is taken to be in local time already.
+    """
+    try:
+        return dt.astimezone()
+    except (OverflowError, OSError, ValueError):
+        # The platform can't work out the local offset for this date
+        # (e.g. far in the past or future). Use the current offset.
+        if dt.tzinfo is None:
+            return dt.replace(tzinfo=FixedOffset.for_system())
+        return dt.astimezone(FixedOffset.for_system())
 
 
 def datetime_to_INTERNALDATE(dt: datetime) -> str:
@@ -47,7 +64,7 @@ def datetime_to_INTERNALDATE(dt: datetime) -> str:
     timezone is used.
     """
     if not dt.tzinfo:
-        dt = dt.replace(tzinfo=FixedOffset.for_system())
+        dt = _to_local(dt)
     fmt = "%d-" + _SHORT_MONTHS[dt.month] + "-%Y %H:%M:%S %z"
     return dt.strftime(fmt)
 
