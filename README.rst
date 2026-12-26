@@ -157,13 +157,14 @@ IMAPClient includes a series of live, functional tests which exercise
 it against a live IMAP account. These are useful for ensuring
 compatibility with a given IMAP server implementation.
 
-The livetest functionality is run using the ``imapclient-livetest``
-script that is installed alongside IMAPClient::
+The live tests are run using pytest::
 
-    uv run imapclient-livetest <livetest.ini> [ optional unittest arguments ]
+    imapclient_host=<host> imapclient_username=<user> imapclient_password=<password> uv run pytest imapclient/livetest.py
 
-The configuration file format is
-`described in the main documentation <http://imapclient.rtfd.io/#configuration-file-format>`_.
+All configuration is supplied via ``imapclient_*`` environment variables
+(such as ``imapclient_host``, ``imapclient_port``, ``imapclient_ssl``,
+``imapclient_starttls``, ``imapclient_username``, ``imapclient_password``,
+and ``imapclient_oauth2_*``).
 
 **WARNING**: The operations used by livetest are destructive and could
 cause unintended loss of data. That said, as of version 0.9, livetest
@@ -171,7 +172,7 @@ limits its activity to a folder it creates and subfolders of that
 folder. It *should* be safe to use with any IMAP account but please
 don't run livetest against a truly important IMAP account.
 
-Please include the output of imapclient-livetest with an issue if it
+Please include the output of running the live tests with an issue if it
 fails to run successfully against a particular IMAP server. Reports of
 successful runs are also welcome.  Please include the type and version
 of the IMAP server, if known.

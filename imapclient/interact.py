@@ -63,7 +63,7 @@ def command_line() -> argparse.Namespace:
         dest="file",
         action="store",
         default=None,
-        help="Config file (same as livetest)",
+        help="Config file",
     )
 
     args = parser.parse_args()

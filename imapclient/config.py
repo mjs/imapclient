@@ -9,9 +9,30 @@ import os
 import ssl
 import urllib.parse
 import urllib.request
-from typing import Any, Callable, Dict, Optional, Tuple, TYPE_CHECKING, TypeVar
+from dataclasses import dataclass
+from typing import Any, Callable, Dict, Optional, Tuple, TYPE_CHECKING, TypeVar, Union
 
 import imapclient
+
+
+@dataclass
+class ClientConfig:
+    host: str
+    port: Optional[int] = None
+    ssl: bool = True
+    starttls: bool = False
+    ssl_check_hostname: bool = True
+    ssl_verify_cert: bool = True
+    ssl_ca_file: Optional[str] = None
+    timeout: Optional[Union[float, imapclient.SocketTimeout]] = None
+    stream: bool = False
+    username: Optional[str] = None
+    password: Optional[str] = None
+    oauth2: bool = False
+    oauth2_client_id: Optional[str] = None
+    oauth2_client_secret: Optional[str] = None
+    oauth2_refresh_token: Optional[str] = None
+    expect_failure: Optional[str] = None
 
 
 def getenv(name: str, default: Optional[str]) -> Optional[str]:
@@ -40,7 +61,7 @@ def get_config_defaults() -> Dict[str, Any]:
 def parse_config_file(filename: str) -> argparse.Namespace:
     """Parse INI files containing IMAP connection details.
 
-    Used by imapclient.livetest and imapclient.interact
+    Used by imapclient.interact
     """
 
     parser = configparser.ConfigParser(get_string_config_defaults())
@@ -169,7 +190,7 @@ def get_oauth2_token(
 
 
 def create_client_from_config(
-    conf: argparse.Namespace, login: bool = True
+    conf: Union[ClientConfig, argparse.Namespace], login: bool = True
 ) -> imapclient.IMAPClient:
     assert conf.host, "missing host"
 
@@ -184,11 +205,11 @@ def create_client_from_config(
 
     client = imapclient.IMAPClient(
         conf.host,
-        port=conf.port,
+        port=conf.port,  # type: ignore[arg-type]
         ssl=conf.ssl,
         ssl_context=ssl_context,
         stream=conf.stream,
-        timeout=conf.timeout,
+        timeout=conf.timeout,  # type: ignore[arg-type]
     )
     if not login:
         return client
@@ -198,6 +219,7 @@ def create_client_from_config(
             client.starttls()
 
         if conf.oauth2:
+            assert conf.username, "missing username"
             assert conf.oauth2_client_id, "missing oauth2 id"
             assert conf.oauth2_client_secret, "missing oauth2 secret"
             assert conf.oauth2_refresh_token, "missing oauth2 refresh token"
