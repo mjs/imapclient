@@ -539,8 +539,6 @@ class TestAppend(IMAPClientTest):
             uid=False,
         )
 
-
-class TestAclMethods(IMAPClientTest):
     def test_multiappend_normalises_newlines(self):
         # Like append(), bare LF/CR in messages must be sent as CRLF.
         self.client._cached_capabilities = (b"MULTIAPPEND",)
@@ -572,6 +570,8 @@ class TestAclMethods(IMAPClientTest):
             b"APPEND", [b'"foobar"', literal(b"msg")], uid=False
         )
 
+
+class TestAclMethods(IMAPClientTest):
     def setUp(self):
         super(TestAclMethods, self).setUp()
         self.client._cached_capabilities = [b"ACL"]
