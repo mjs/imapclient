@@ -541,6 +541,37 @@ class TestAppend(IMAPClientTest):
 
 
 class TestAclMethods(IMAPClientTest):
+    def test_multiappend_normalises_newlines(self):
+        # Like append(), bare LF/CR in messages must be sent as CRLF.
+        self.client._cached_capabilities = (b"MULTIAPPEND",)
+        self.client._raw_command = Mock()
+        self.client.multiappend(
+            "foobar",
+            [b"Subject: hi\n\nbody\n", {"msg": "line1\rline2\r\n"}],
+        )
+
+        self.client._raw_command.assert_called_once_with(
+            b"APPEND",
+            [
+                b'"foobar"',
+                literal(b"Subject: hi\r\n\r\nbody\r\n"),
+                literal(b"line1\r\nline2\r\n"),
+            ],
+            uid=False,
+        )
+
+    def test_multiappend_without_folder_encoding(self):
+        # _raw_command requires bytes args; with folder_encode off the
+        # normalised folder is a str and must be converted, as in append().
+        self.client._cached_capabilities = (b"MULTIAPPEND",)
+        self.client.folder_encode = False
+        self.client._raw_command = Mock()
+        self.client.multiappend("foobar", ["msg"])
+
+        self.client._raw_command.assert_called_once_with(
+            b"APPEND", [b'"foobar"', literal(b"msg")], uid=False
+        )
+
     def setUp(self):
         super(TestAclMethods, self).setUp()
         self.client._cached_capabilities = [b"ACL"]
