@@ -110,9 +110,9 @@ The connected IMAPClient instance is available as the variable
 
 Configuration File Format
 +++++++++++++++++++++++++
-Both the IMAPClient interactive shell and the live tests take
-configuration files which specify how to to connect to an IMAP
-server. The configuration file format is the same for both.
+The IMAPClient interactive shell can take a configuration file which
+specifies how to connect to an IMAP server. (The live tests are
+configured via ``imapclient_*`` environment variables instead.)
 
 Configuration files use the INI format and must always have a section
 called ``DEFAULT``. Here's a simple example::

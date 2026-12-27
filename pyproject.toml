@@ -30,7 +30,6 @@ Homepage = "https://github.com/mjs/imapclient/"
 
 [project.scripts]
 imapclient-interact = "imapclient.interact:main"
-imapclient-livetest = "imapclient.livetest:main"
 
 [dependency-groups]
 dev = [
