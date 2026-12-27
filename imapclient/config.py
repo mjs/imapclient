@@ -106,11 +106,15 @@ def create_client_from_config(
     assert conf.host, "missing host"
 
     ssl_context = None
-    if conf.ssl:
+    if conf.ssl or conf.starttls:
         ssl_context = ssl.create_default_context()
-        ssl_context.check_hostname = conf.ssl_check_hostname
         if not conf.ssl_verify_cert:
+            # CERT_NONE cannot be combined with hostname checking, so
+            # turning verification off must turn that off too.
+            ssl_context.check_hostname = False
             ssl_context.verify_mode = ssl.CERT_NONE
+        else:
+            ssl_context.check_hostname = conf.ssl_check_hostname
         if conf.ssl_ca_file:
             ssl_context.load_verify_locations(cafile=conf.ssl_ca_file)
 
@@ -118,7 +122,7 @@ def create_client_from_config(
         conf.host,
         port=conf.port,  # type: ignore[arg-type]
         ssl=conf.ssl,
-        ssl_context=ssl_context,
+        ssl_context=ssl_context if conf.ssl else None,
         stream=conf.stream,
         timeout=conf.timeout,  # type: ignore[arg-type]
     )
@@ -127,7 +131,7 @@ def create_client_from_config(
 
     try:
         if conf.starttls:
-            client.starttls()
+            client.starttls(ssl_context)
 
         if conf.oauth2:
             assert conf.username, "missing username"
