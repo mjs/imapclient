@@ -650,13 +650,66 @@ class TestQuota:
         resp = self.client.get_quota_root("INBOX")
 
         self.client._raw_command_untagged.assert_called_once_with(
-            b"GETQUOTAROOT", b"INBOX", uid=False, response_name="QUOTAROOT"
+            b"GETQUOTAROOT", b'"INBOX"', uid=False, response_name="QUOTAROOT"
         )
         expected = (MailboxQuotaRoots("INBOX", ["User quota"]), list())
         assert resp == expected
 
         resp = self.client.get_quota("INBOX")
         assert resp == []
+
+    def test_get_quota_root_encodes_and_quotes_folder_name(self):
+        self.client._raw_command_untagged = Mock()
+        self.client._raw_command_untagged.return_value = [
+            b'"Sent &- Entw&APw-rfe" "User quota"'
+        ]
+        self.client._imap.untagged_responses = dict()
+
+        resp = self.client.get_quota_root("Sent & Entw\u00fcrfe")
+
+        self.client._raw_command_untagged.assert_called_once_with(
+            b"GETQUOTAROOT",
+            b'"Sent &- Entw&APw-rfe"',
+            uid=False,
+            response_name="QUOTAROOT",
+        )
+        assert resp[0].mailbox == "Sent & Entw\u00fcrfe"
+
+    def test_get_quota_root_passes_8bit_bytes_through(self):
+        self.client._raw_command_untagged = Mock()
+        self.client._raw_command_untagged.return_value = [b'"INBOX" "User quota"']
+        self.client._imap.untagged_responses = dict()
+
+        self.client.get_quota_root(b"Entw\xc3\xbcrfe")
+
+        self.client._raw_command_untagged.assert_called_once_with(
+            b"GETQUOTAROOT",
+            b"Entw\xc3\xbcrfe",
+            uid=False,
+            response_name="QUOTAROOT",
+        )
+
+    def test_get_quota_root_numeric_folder_name(self):
+        self.client._raw_command_untagged = Mock()
+        self.client._raw_command_untagged.return_value = [b'2024 "User quota"']
+        self.client._imap.untagged_responses = dict()
+
+        resp = self.client.get_quota_root("2024")
+
+        assert resp[0] == MailboxQuotaRoots("2024", ["User quota"])
+
+    def test_get_quota_root_without_folder_encoding(self):
+        self.client.folder_encode = False
+        self.client._raw_command_untagged = Mock()
+        self.client._raw_command_untagged.return_value = [b'"R&-D" "User quota"']
+        self.client._imap.untagged_responses = dict()
+
+        resp = self.client.get_quota_root("R&-D")
+
+        self.client._raw_command_untagged.assert_called_once_with(
+            b"GETQUOTAROOT", b'"R&-D"', uid=False, response_name="QUOTAROOT"
+        )
+        assert resp[0].mailbox == "R&-D"
 
 
 class TestIdleAndNoop:
