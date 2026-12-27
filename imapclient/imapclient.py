@@ -1639,8 +1639,9 @@ class IMAPClient:
         Set *what* to an empty string to remove an ACL. Returns the
         server response string.
         """
+        # imaplib would send nothing for an empty argument, so quote it.
         return self._command_and_check(
-            "setacl", self._normalise_folder(folder), who, what, unpack=True
+            "setacl", self._normalise_folder(folder), who, what or '""', unpack=True
         )
 
     @require_capability("QUOTA")

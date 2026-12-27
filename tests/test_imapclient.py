@@ -582,6 +582,13 @@ class TestAclMethods:
         )
         assert response == b"SETACL done"
 
+    def test_setacl_empty_rights(self):
+        self.client._imap.setacl.return_value = ("OK", [b"SETACL done"])
+
+        self.client.setacl("folder", sentinel.who, "")
+
+        self.client._imap.setacl.assert_called_with(b'"folder"', sentinel.who, '""')
+
 
 class TestQuota:
     @pytest.fixture(autouse=True)
