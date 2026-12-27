@@ -23,7 +23,7 @@ from .response_lexer import TokenSource
 from .response_types import Address, BodyData, Envelope, SearchIds
 from .typing_imapclient import _Atom
 
-__all__ = ["parse_response", "parse_message_list"]
+__all__ = ["parse_message_list", "parse_response"]
 
 
 def parse_response(data: List[bytes]) -> Tuple[_Atom, ...]:
@@ -111,7 +111,7 @@ _ParseFetchResponseInnerDict = Dict[
 ]
 
 
-def parse_fetch_response(
+def parse_fetch_response(  # pylint: disable=too-many-locals
     text: List[bytes],
     normalise_times: bool = True,
     uid_is_key: bool = True,
@@ -130,9 +130,8 @@ def parse_fetch_response(
         return defaultdict()
     response = gen_parsed_response(text)
 
-    parsed_response: "defaultdict[int, _ParseFetchResponseInnerDict]" = defaultdict(
-        dict
-    )
+    parsed_response: defaultdict[int, _ParseFetchResponseInnerDict] = defaultdict(dict)
+    seq_to_uid: Dict[int, int] = {}
     while True:
         try:
             msg_id = seq = _int_or_error(next(response), "invalid message ID")
@@ -164,6 +163,7 @@ def parse_fetch_response(
 
             if word == b"UID":
                 uid = _int_or_error(value, "invalid UID")
+                seq_to_uid[seq] = uid
                 if uid_is_key:
                     msg_id = uid
                 else:
@@ -187,7 +187,10 @@ def parse_fetch_response(
                 msg_data[word] = value
 
         if skip_missing_uid and uid is None:
-            continue
+            if uid_is_key and seq in seq_to_uid:
+                msg_id = seq_to_uid[seq]
+            else:
+                continue
         parsed_response[msg_id].update(msg_data)
 
     return parsed_response
