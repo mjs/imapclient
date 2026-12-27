@@ -5,6 +5,7 @@
 import imaplib
 import io
 import socket
+import ssl
 import sys
 from typing import cast, Optional
 
@@ -19,6 +20,22 @@ class ResumableIMAP4(imaplib.IMAP4):
     part as if it was a complete line (plain sockets) or loses it (TLS). Keep
     that part for the next read instead, as imaplib does since Python 3.14.
     """
+
+    def _has_buffered_response(self) -> bool:
+        """Check for a buffered response while the socket is non-blocking."""
+        if sys.version_info < (3, 14):
+            file = cast(io.BufferedReader, self.file)
+            try:
+                if b"\n" in file.peek(1):
+                    return True
+            except (BlockingIOError, ssl.SSLWantReadError):
+                pass
+        elif any(b"\n" in part for part in self._readbuf):
+            return True
+
+        # TLS can also have decrypted data ready when the socket itself is not
+        # readable. The ordinary non-blocking reader will handle partial lines.
+        return isinstance(self.sock, ssl.SSLSocket) and self.sock.pending() > 0
 
     if sys.version_info < (3, 14):
         _partial_line = b""
