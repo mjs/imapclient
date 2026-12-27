@@ -1493,11 +1493,13 @@ class IMAPClient:
 
         msgs = list(chunks())
 
-        return self._raw_command(
+        typ, data = self._raw_command(
             b"APPEND",
             [to_bytes(self._normalise_folder(folder))] + msgs,
             uid=False,
         )
+        self._checkok("append", typ, data)
+        return typ, data
 
     def copy(self, messages, folder):
         """Copy one or more messages from the current folder to

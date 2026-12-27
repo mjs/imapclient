@@ -475,7 +475,7 @@ class TestAppend:
 
     def test_multiappend(self):
         self.client._cached_capabilities = (b"MULTIAPPEND",)
-        self.client._raw_command = Mock()
+        self.client._raw_command = Mock(return_value=("OK", [b"Good"]))
         self.client.multiappend("foobar", ["msg1", "msg2"])
 
         self.client._raw_command.assert_called_once_with(
@@ -484,7 +484,7 @@ class TestAppend:
 
     def test_multiappend_with_flags_and_internaldate(self):
         self.client._cached_capabilities = (b"MULTIAPPEND",)
-        self.client._raw_command = Mock()
+        self.client._raw_command = Mock(return_value=("OK", [b"Good"]))
         self.client.multiappend(
             "foobar",
             [
@@ -522,7 +522,7 @@ class TestAppend:
     def test_multiappend_normalises_newlines(self):
         # Like append(), bare LF/CR in messages must be sent as CRLF.
         self.client._cached_capabilities = (b"MULTIAPPEND",)
-        self.client._raw_command = Mock()
+        self.client._raw_command = Mock(return_value=("OK", [b"Good"]))
         self.client.multiappend(
             "foobar",
             [b"Subject: hi\n\nbody\n", {"msg": "line1\rline2\r\n"}],
@@ -543,12 +543,19 @@ class TestAppend:
         # normalised folder is a str and must be converted, as in append().
         self.client._cached_capabilities = (b"MULTIAPPEND",)
         self.client.folder_encode = False
-        self.client._raw_command = Mock()
+        self.client._raw_command = Mock(return_value=("OK", [b"Good"]))
         self.client.multiappend("foobar", ["msg"])
 
         self.client._raw_command.assert_called_once_with(
             b"APPEND", [b'"foobar"', literal(b"msg")], uid=False
         )
+
+    def test_multiappend_failed_response(self):
+        self.client._cached_capabilities = (b"MULTIAPPEND",)
+        self.client._raw_command = Mock(return_value=("NO", [b"Denied"]))
+
+        with pytest.raises(IMAPClientError, match="append failed: Denied"):
+            self.client.multiappend("foobar", ["msg"])
 
 
 class TestAclMethods:
