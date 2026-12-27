@@ -1462,9 +1462,7 @@ class IMAPClient:
         ]
         if msg_time:
             args.append(to_bytes('"%s"' % datetime_to_INTERNALDATE(msg_time)))
-        # Match imaplib's APPEND newline normalization. The message must always
-        # be a literal, even when it contains only ASCII characters.
-        args.append(literal(imaplib.MapCRLF.sub(b"\r\n", to_bytes(msg))))
+        args.append(_message_literal(msg))
         typ, data = self._raw_command(b"APPEND", args, uid=False)
         self._checkok("append", typ, data)
         return data[0]
@@ -1489,15 +1487,15 @@ class IMAPClient:
                         yield to_bytes(seq_to_parenstr(m["flags"]))
                     if "date" in m:
                         yield to_bytes('"%s"' % datetime_to_INTERNALDATE(m["date"]))
-                    yield literal(to_bytes(m["msg"]))
+                    yield _message_literal(m["msg"])
                 else:
-                    yield literal(to_bytes(m))
+                    yield _message_literal(m)
 
         msgs = list(chunks())
 
         return self._raw_command(
             b"APPEND",
-            [self._normalise_folder(folder)] + msgs,
+            [to_bytes(self._normalise_folder(folder))] + msgs,
             uid=False,
         )
 
@@ -1865,6 +1863,12 @@ class IMAPClient:
             return self._imap.welcome
         except AttributeError:
             pass
+
+
+def _message_literal(msg):
+    # Match imaplib's APPEND newline normalization. The message must
+    # always be a literal, even when it contains only ASCII characters.
+    return literal(imaplib.MapCRLF.sub(b"\r\n", to_bytes(msg)))
 
 
 def _quote(arg):
