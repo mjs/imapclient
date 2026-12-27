@@ -664,6 +664,7 @@ class TestIdleAndNoop:
     def _setup(self, client):
         self.client = client
         self.client._cached_capabilities = [b"IDLE"]
+        self.client._imap._has_buffered_response.return_value = False
 
     def assert_sock_select_calls(self, sock):
         assert sock.method_calls == [
@@ -673,14 +674,12 @@ class TestIdleAndNoop:
             ("settimeout", (None,), {}),
         ]
 
-    def assert_sock_poll_calls(self, sock):
-        assert sock.method_calls == [
-            ("settimeout", (None,), {}),
-            ("setblocking", (0,), {}),
-            ("fileno", (), {}),
-            ("setblocking", (1,), {}),
-            ("settimeout", (None,), {}),
-        ]
+    def assert_sock_poll_calls(self, sock, polls=1):
+        assert sock.method_calls == (
+            [("settimeout", (None,), {}), ("setblocking", (0,), {})]
+            + [("fileno", (), {})] * polls
+            + [("setblocking", (1,), {}), ("settimeout", (None,), {})]
+        )
 
     def test_idle(self):
         self.client._imap._command.return_value = sentinel.tag
@@ -712,22 +711,51 @@ class TestIdleAndNoop:
 
         responses = self.client.idle_check()
 
-        mock_select.assert_called_once_with([mock_sock], [], [], None)
+        mock_select.assert_called_once_with([mock_sock], [], [], 0)
         self.assert_sock_select_calls(mock_sock)
         assert [(1, b"EXISTS"), (0, b"EXPUNGE")] == responses
 
     @patch("imapclient.imapclient.POLL_SUPPORT", False)
+    @patch("imapclient.imapclient.monotonic", side_effect=[10.0, 10.2])
     @patch("imapclient.imapclient.select.select")
-    def test_idle_check_timeout(self, mock_select):
+    def test_idle_check_timeout(self, mock_select, mock_monotonic):
         mock_sock = Mock()
         self.client._imap.sock = self.client._imap.sslobj = mock_sock
         mock_select.return_value = ([], [], [])
 
         responses = self.client.idle_check(timeout=0.5)
 
-        mock_select.assert_called_once_with([mock_sock], [], [], 0.5)
+        assert mock_select.call_count == 2
+        assert mock_select.call_args_list[0].args == ([mock_sock], [], [], 0)
+        args = mock_select.call_args_list[1].args
+        assert args[:3] == ([mock_sock], [], [])
+        assert args[3] == pytest.approx(0.3)
         self.assert_sock_select_calls(mock_sock)
         assert responses == []
+
+    @patch("imapclient.imapclient.POLL_SUPPORT", False)
+    @patch("imapclient.imapclient.select.select")
+    def test_idle_check_waits_when_nothing_is_buffered(self, mock_select):
+        mock_sock = Mock()
+        self.client._imap.sock = self.client._imap.sslobj = mock_sock
+        mock_select.side_effect = [([], [], []), ([True], [], [])]
+        self.client._imap._get_line.side_effect = [b"* 1 EXISTS", socket.timeout]
+
+        assert self.client.idle_check() == [(1, b"EXISTS")]
+        assert mock_select.call_args_list[0].args == ([mock_sock], [], [], 0)
+        assert mock_select.call_args_list[1].args == ([mock_sock], [], [], None)
+
+    @patch("imapclient.imapclient.POLL_SUPPORT", False)
+    @patch("imapclient.imapclient.select.select")
+    def test_idle_check_does_not_wait_for_buffered_data(self, mock_select):
+        mock_sock = Mock()
+        self.client._imap.sock = self.client._imap.sslobj = mock_sock
+        mock_select.return_value = ([], [], [])
+        self.client._imap._has_buffered_response.return_value = True
+        self.client._imap._get_line.side_effect = [b"* 1 EXISTS", socket.timeout]
+
+        assert self.client.idle_check() == [(1, b"EXISTS")]
+        mock_select.assert_called_once_with([mock_sock], [], [], 0)
 
     @patch("imapclient.imapclient.POLL_SUPPORT", False)
     @patch("imapclient.imapclient.select.select")
@@ -748,7 +776,7 @@ class TestIdleAndNoop:
 
         responses = self.client.idle_check()
 
-        mock_select.assert_called_once_with([mock_sock], [], [], None)
+        mock_select.assert_called_once_with([mock_sock], [], [], 0)
         self.assert_sock_select_calls(mock_sock)
         assert [(99, b"EXISTS")] == responses
 
@@ -777,13 +805,14 @@ class TestIdleAndNoop:
 
         assert mock_poll_module.call_count == 1
         mock_poller.register.assert_called_once_with(1, POLLIN)
-        mock_poller.poll.assert_called_once_with(None)
+        mock_poller.poll.assert_called_once_with(0)
         self.assert_sock_poll_calls(mock_sock)
         assert [(1, b"EXISTS"), (0, b"EXPUNGE")] == responses
 
     @patch("imapclient.imapclient.POLL_SUPPORT", True)
+    @patch("imapclient.imapclient.monotonic", side_effect=[10.0, 10.2])
     @patch("imapclient.imapclient.select.poll")
-    def test_idle_check_timeout_poll(self, mock_poll_module):
+    def test_idle_check_timeout_poll(self, mock_poll_module, mock_monotonic):
         mock_sock = Mock(fileno=Mock(return_value=1))
         self.client._imap.sock = self.client._imap.sslobj = mock_sock
 
@@ -792,10 +821,13 @@ class TestIdleAndNoop:
 
         responses = self.client.idle_check(timeout=0.5)
 
-        assert mock_poll_module.call_count == 1
-        mock_poller.register.assert_called_once_with(1, POLLIN)
-        mock_poller.poll.assert_called_once_with(500)
-        self.assert_sock_poll_calls(mock_sock)
+        assert mock_poll_module.call_count == 2
+        assert mock_poller.register.call_count == 2
+        assert mock_poller.register.call_args.args == (1, POLLIN)
+        assert mock_poller.poll.call_count == 2
+        assert mock_poller.poll.call_args_list[0].args == (0,)
+        assert mock_poller.poll.call_args_list[1].args[0] == pytest.approx(300)
+        self.assert_sock_poll_calls(mock_sock, polls=2)
         assert responses == []
 
     @patch("imapclient.imapclient.POLL_SUPPORT", True)
@@ -821,7 +853,7 @@ class TestIdleAndNoop:
 
         assert mock_poll_module.call_count == 1
         mock_poller.register.assert_called_once_with(1, POLLIN)
-        mock_poller.poll.assert_called_once_with(None)
+        mock_poller.poll.assert_called_once_with(0)
         self.assert_sock_poll_calls(mock_sock)
         assert [(99, b"EXISTS")] == responses
 
