@@ -358,7 +358,11 @@ class IMAPClient:
 
     def _set_read_timeout(self):
         if self._timeout is not None:
-            self.socket().settimeout(self._timeout.read)
+            sock = self.socket()
+            # A stream connection talks to a subprocess through pipes, so
+            # there is no socket to set a timeout on.
+            if sock is not None:
+                sock.settimeout(self._timeout.read)
 
     @property
     def _sock(self):
