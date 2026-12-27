@@ -2178,7 +2178,8 @@ def debug_trunc(v, maxlen):
 
 
 def utf7_decode_sequence(seq):
-    return [decode_utf7(s) for s in seq]
+    # The parser returns an unquoted string of digits as an int.
+    return [str(s) if isinstance(s, int) else decode_utf7(s) for s in seq]
 
 
 def _parse_quota(quota_rep):
