@@ -1543,13 +1543,13 @@ class IMAPClient:
         :param messages: List of message UIDs to move.
         :param folder: The destination folder name.
         """
-        return self._command_and_check(
-            "move",
-            join_message_ids(messages),
-            self._normalise_folder(folder),
-            uid=True,
-            unpack=True,
-        )
+        args = (join_message_ids(messages), self._normalise_folder(folder))
+        if self.use_uid:
+            return self._command_and_check("move", *args, uid=True, unpack=True)
+        _check_wire_args(args)
+        typ, data = self._imap._simple_command("MOVE", *args)
+        self._checkok("MOVE", typ, data)
+        return data[0]
 
     def expunge(self, messages=None):
         """Use of the *messages* argument is discouraged.

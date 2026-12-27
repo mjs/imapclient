@@ -33,3 +33,30 @@ jobs:
       run: uv run python --version
     - name: Test
       run: uv run pytest -v
+
+  livetest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      dovecot:
+        image: dovecot/dovecot:2.3.21
+        ports:
+          - 10993:993
+    steps:
+    - uses: actions/checkout@v4
+    - name: Install uv
+      uses: astral-sh/setup-uv@v5
+      with:
+        python-version: "3.13"
+    - name: Print Python version under test
+      run: uv run python --version
+    - name: Run live tests
+      env:
+        imapclient_host: 127.0.0.1
+        imapclient_port: "10993"
+        imapclient_ssl: "true"
+        imapclient_ssl_check_hostname: "false"
+        imapclient_ssl_verify_cert: "false"
+        imapclient_username: testuser
+        imapclient_password: pass
+      run: uv run pytest -v imapclient/livetest.py

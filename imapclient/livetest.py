@@ -139,7 +139,7 @@ def quiet_logout(client):
     """Log out a connection, ignoring errors (say because the connection is down)."""
     try:
         client.logout()
-    except IMAPClientError:
+    except (IMAPClientError, OSError):
         pass
 
 
@@ -652,7 +652,7 @@ class TestSocketTimeout:
         should not be able to complete in under such a small time.
         """
         conf = copy.copy(host_config)
-        conf.timeout = SocketTimeout(connect=30, read=0.00001)
+        conf.timeout = SocketTimeout(connect=30, read=1e-9)
         client = create_client_from_config(conf, login=False)
         try:
             with pytest.raises(socket.timeout):
@@ -670,7 +670,8 @@ class TestMessages(_TestBase):
     """
 
     @pytest.fixture(scope="class", params=[True, False], ids=["uid", "seq"])
-    def use_uid(self, request):
+    @classmethod
+    def use_uid(cls, request):
         return request.param
 
     def test_append_unicode(self):
