@@ -28,9 +28,6 @@ readme = "README.rst"
 [project.urls]
 Homepage = "https://github.com/mjs/imapclient/"
 
-[project.scripts]
-imapclient-interact = "imapclient.interact:main"
-
 [dependency-groups]
 dev = [
     "sphinx",

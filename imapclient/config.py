@@ -2,15 +2,13 @@
 # Released subject to the New BSD License
 # Please see http://en.wikipedia.org/wiki/BSD_licenses
 
-import argparse
-import configparser
 import json
 import os
 import ssl
 import urllib.parse
 import urllib.request
 from dataclasses import dataclass
-from typing import Any, Callable, Dict, Optional, Tuple, TYPE_CHECKING, TypeVar, Union
+from typing import Any, Dict, Optional, Tuple, TYPE_CHECKING, Union
 
 import imapclient
 
@@ -32,7 +30,6 @@ class ClientConfig:
     oauth2_client_id: Optional[str] = None
     oauth2_client_secret: Optional[str] = None
     oauth2_refresh_token: Optional[str] = None
-    expect_failure: Optional[str] = None
 
 
 def getenv(name: str, default: Optional[str]) -> Optional[str]:
@@ -54,93 +51,7 @@ def get_config_defaults() -> Dict[str, Any]:
         "oauth2_client_id": getenv("oauth2_client_id", None),
         "oauth2_client_secret": getenv("oauth2_client_secret", None),
         "oauth2_refresh_token": getenv("oauth2_refresh_token", None),
-        "expect_failure": None,
     }
-
-
-def parse_config_file(filename: str) -> argparse.Namespace:
-    """Parse INI files containing IMAP connection details.
-
-    Used by imapclient.interact
-    """
-
-    parser = configparser.ConfigParser(get_string_config_defaults())
-    parser.read(filename)
-
-    conf = _read_config_section(parser, "DEFAULT")
-    if conf.expect_failure:
-        raise ValueError("expect_failure should not be set for the DEFAULT section")
-
-    conf.alternates = {}
-    for section in parser.sections():
-        # pylint: disable=no-member
-        conf.alternates[section] = _read_config_section(parser, section)
-
-    return conf
-
-
-def get_string_config_defaults() -> Dict[str, str]:
-    out = {}
-    for k, v in get_config_defaults().items():
-        if v is True:
-            v = "true"
-        elif v is False:
-            v = "false"
-        elif not v:
-            v = ""
-        out[k] = v
-    return out
-
-
-T = TypeVar("T")
-
-
-def _read_config_section(
-    parser: configparser.ConfigParser, section: str
-) -> argparse.Namespace:
-    def get(name: str) -> str:
-        return parser.get(section, name)
-
-    def getboolean(name: str) -> bool:
-        return parser.getboolean(section, name)
-
-    def get_allowing_none(name: str, typefunc: Callable[[str], T]) -> Optional[T]:
-        try:
-            v = parser.get(section, name)
-        except configparser.NoOptionError:
-            return None
-        if not v:
-            return None
-        return typefunc(v)
-
-    def getint(name: str) -> Optional[int]:
-        return get_allowing_none(name, int)
-
-    def getfloat(name: str) -> Optional[float]:
-        return get_allowing_none(name, float)
-
-    ssl_ca_file = get("ssl_ca_file")
-    if ssl_ca_file:
-        ssl_ca_file = os.path.expanduser(ssl_ca_file)
-
-    return argparse.Namespace(
-        host=get("host"),
-        port=getint("port"),
-        ssl=getboolean("ssl"),
-        starttls=getboolean("starttls"),
-        ssl_check_hostname=getboolean("ssl_check_hostname"),
-        ssl_verify_cert=getboolean("ssl_verify_cert"),
-        ssl_ca_file=ssl_ca_file,
-        timeout=getfloat("timeout"),
-        stream=getboolean("stream"),
-        username=get("username"),
-        password=get("password"),
-        oauth2=getboolean("oauth2"),
-        oauth2_client_id=get("oauth2_client_id"),
-        oauth2_client_secret=get("oauth2_client_secret"),
-        oauth2_refresh_token=get("oauth2_refresh_token"),
-        expect_failure=get("expect_failure"),
-    )
 
 
 OAUTH2_REFRESH_URLS = {
@@ -190,7 +101,7 @@ def get_oauth2_token(
 
 
 def create_client_from_config(
-    conf: Union[ClientConfig, argparse.Namespace], login: bool = True
+    conf: ClientConfig, login: bool = True
 ) -> imapclient.IMAPClient:
     assert conf.host, "missing host"
 

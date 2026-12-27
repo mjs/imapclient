@@ -129,22 +129,6 @@ IMAPClient is heavily tested against Dovecot, Gmail, Fastmail.fm
 to accounts on other IMAP servers/services for testing would be
 greatly appreciated.
 
-Interactive Console
--------------------
-This script connects an IMAPClient instance using the command line
-args given and starts an interactive session. This is useful for
-exploring the IMAPClient API and testing things out, avoiding the
-steps required to set up an IMAPClient instance.
-
-The IPython shell is used if it is installed. Otherwise the
-code.interact() function from the standard library is used.
-
-The interactive console functionality can be accessed by running the
-``imapclient-interact`` script that is installed alongside IMAPClient,
-or by invoking the interact module like this::
-
-    uv run python -m imapclient.interact ...
-
 Unit Tests
 ----------
 The unit test suite is run using pytest::
