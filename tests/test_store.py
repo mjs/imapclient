@@ -144,6 +144,13 @@ class TestGmailLabels:
             self.client.fetch.assert_called_with(sentinel.messages, [b"X-GM-LABELS"])
             assert out == {123: ["foo", "Łabel"], 444: ["foo"]}
 
+    def test_numeric_label(self):
+        self.client._command_and_check.return_value = [
+            b'11 (X-GM-LABELS (2024 "work") UID 1)'
+        ]
+        resp = self.client.add_gmail_labels([1], "work")
+        assert resp == {1: ["2024", "work"]}
+
     def test_set(self):
         self._check(self.client.set_gmail_labels, b"X-GM-LABELS")
 
