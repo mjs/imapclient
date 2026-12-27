@@ -83,6 +83,10 @@ if "ENABLE" not in imaplib.Commands:
 if "MOVE" not in imaplib.Commands:
     imaplib.Commands["MOVE"] = ("AUTH", "SELECTED")
 
+# ...and NOTIFY
+if "NOTIFY" not in imaplib.Commands:
+    imaplib.Commands["NOTIFY"] = ("AUTH", "SELECTED")
+
 # System flags
 DELETED = rb"\Deleted"
 SEEN = rb"\Seen"
@@ -914,6 +918,22 @@ class IMAPClient:
         """
         tag = self._imap._command("NOOP")
         return self._consume_until_tagged_response(tag, "NOOP")
+
+    @require_capability("NOTIFY")
+    def notify(self, *args):
+        """Set up kinds of messages available through IDLE.
+
+        ``args`` are passed without processing to the server. It is
+        usually something like::
+
+            "set (selected-delayed (MessageNew MessageExpunge FlagChange)) "
+            "(personal (MessageNew MessageExpunge FlagChange "
+            "MailboxName SubscriptionChange))"
+
+        See :rfc:`5465` for more information about the NOTIFY extension.
+        """
+        tag = self._imap._command("NOTIFY", *args)
+        return self._consume_until_tagged_response(tag, "NOTIFY")
 
     @require_capability("IDLE")
     def idle(self):
