@@ -114,6 +114,50 @@ class TestIdleSocket:
                 ]
             assert client.socket().gettimeout() == 1.25
 
+    @pytest.mark.parametrize("poll", MODES)
+    @pytest.mark.parametrize("tls", (False, True))
+    @pytest.mark.parametrize("timeout", (0, 0.05))
+    def test_responses_buffered_after_idle_continuation(self, poll, tls, timeout):
+        with self.connection(tls) as (client, peer):
+            peer.sendall(b"+ idling\r\n* 1 EXISTS\r\n* 2 EXISTS\r\n")
+            # idle() consumes the continuation with a blocking readline, which
+            # can prefetch complete untagged responses in the same socket read.
+            assert client._imap.readline() == b"+ idling\r\n"
+            with patch("imapclient.imapclient.POLL_SUPPORT", poll):
+                assert client.idle_check(timeout=timeout) == [
+                    (1, b"EXISTS"),
+                    (2, b"EXISTS"),
+                ]
+                assert client.idle_check(timeout=0) == []
+            assert client.socket().gettimeout() == 1.25
+
+    @pytest.mark.parametrize("poll", MODES)
+    def test_response_buffered_in_tls_after_idle_continuation(self, poll):
+        with self.connection(tls=True) as (client, peer):
+            # One TLS record exceeds the pre-3.14 Python file buffer, leaving
+            # part of the response in the SSL object's decrypted-data buffer.
+            payload = b"x" * 12000
+            peer.sendall(b"+ idling\r\n* OK " + payload + b"\r\n* 2 EXISTS\r\n")
+            assert client._imap.readline() == b"+ idling\r\n"
+            with patch("imapclient.imapclient.POLL_SUPPORT", poll):
+                assert client.idle_check(timeout=0) == [
+                    (b"OK", payload),
+                    (2, b"EXISTS"),
+                ]
+                assert client.idle_check(timeout=0) == []
+            assert client.socket().gettimeout() == 1.25
+
+    @pytest.mark.parametrize("poll", MODES)
+    @pytest.mark.parametrize("tls", (False, True))
+    def test_partial_response_buffered_after_idle_continuation(self, poll, tls):
+        with self.connection(tls) as (client, peer):
+            peer.sendall(b"+ idling\r\n* 1 EX")
+            assert client._imap.readline() == b"+ idling\r\n"
+            with patch("imapclient.imapclient.POLL_SUPPORT", poll):
+                assert client.idle_check(timeout=0.01) == []
+                peer.sendall(b"ISTS\r\n")
+                assert client.idle_check(timeout=0.05) == [(1, b"EXISTS")]
+
     @pytest.mark.parametrize("tls", (False, True))
     def test_partial_response_is_kept_for_blocking_read(self, tls):
         with self.connection(tls) as (client, peer):
