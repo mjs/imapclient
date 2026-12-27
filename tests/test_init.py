@@ -112,6 +112,17 @@ def test_stream(imap_mocks):
     assert imap.stream is True
 
 
+def test_stream_has_no_socket(imap_mocks):
+    # imaplib.IMAP4_stream talks over pipes: its sock attribute is None.
+    fakeIMAP4_stream = Mock(spec=["sock"])
+    fakeIMAP4_stream.sock = None
+    imap_mocks.imaplib.IMAP4_stream.return_value = fakeIMAP4_stream
+
+    imap = IMAPClient("command", stream=True, ssl=False)
+
+    assert imap._imap is fakeIMAP4_stream
+
+
 def test_ssl_and_stream_is_error():
     with pytest.raises(ValueError):
         IMAPClient("command", ssl=True, stream=True)
