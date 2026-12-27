@@ -399,6 +399,24 @@ class TestSelectFolder:
         assert self.client._imap.state == "AUTH"
 
 
+class TestMove:
+    @pytest.fixture(autouse=True)
+    def _setup(self, client):
+        self.client = client
+        self.client._cached_capabilities = (b"MOVE",)
+
+    def test_move_without_uid(self):
+        self.client.use_uid = False
+        del self.client._imap.move  # released imaplib versions have no move()
+        self.client._imap._simple_command.return_value = ("OK", [b"Moved"])
+
+        assert self.client.move([1, 2], "dest") == b"Moved"
+
+        self.client._imap._simple_command.assert_called_once_with(
+            "MOVE", b"1,2", b'"dest"'
+        )
+
+
 class TestAppend:
     @pytest.fixture(autouse=True)
     def _setup(self, client):

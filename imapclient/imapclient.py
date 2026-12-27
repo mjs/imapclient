@@ -1521,6 +1521,14 @@ class IMAPClient:
         :param messages: List of message UIDs to move.
         :param folder: The destination folder name.
         """
+        if not self.use_uid:
+            # Released versions of imaplib (up to 3.14) have no move() method,
+            # so _command_and_check() can't be used to send a plain MOVE.
+            args = (join_message_ids(messages), self._normalise_folder(folder))
+            _check_wire_args(args)
+            typ, data = self._imap._simple_command("MOVE", *args)
+            self._checkok("move", typ, data)
+            return data[0]
         return self._command_and_check(
             "move",
             join_message_ids(messages),
