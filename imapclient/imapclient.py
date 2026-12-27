@@ -15,6 +15,7 @@ import warnings
 from datetime import date, datetime
 from logging import getLogger, LoggerAdapter
 from operator import itemgetter
+from time import monotonic
 from typing import Iterable, List, Optional, Union
 
 from . import exceptions, imap4, response_lexer, tls
@@ -1011,8 +1012,21 @@ class IMAPClient:
 
         try:
             resps = []
-            events = poll_func(sock, timeout)
-            if events:
+            deadline = (
+                monotonic() + timeout if timeout is not None and timeout > 0 else None
+            )
+            # The IDLE continuation (or another blocking read before it) can
+            # prefetch unsolicited responses. Socket readiness alone cannot
+            # tell us whether the IMAP or TLS reader already holds data.
+            ready = bool(poll_func(sock, 0))
+            if not ready:
+                ready = self._imap._has_buffered_response()
+            if not ready and timeout != 0:
+                remaining = (
+                    timeout if deadline is None else max(0, deadline - monotonic())
+                )
+                ready = bool(poll_func(sock, remaining))
+            if ready:
                 while True:
                     try:
                         line = self._imap._get_line()
