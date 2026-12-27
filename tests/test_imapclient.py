@@ -1027,6 +1027,21 @@ class TestFetch:
         )
         assert out == {3: {b"SEQ": 1, b"FLAGS": (b"foo",)}}
 
+    def test_generator_of_ids(self):
+        out = self.fetch(
+            (i for i in [3, 9]),
+            [b"1 (UID 3 FLAGS (foo))", b"5 (UID 9 FLAGS (bar))"],
+        )
+        assert out == {
+            3: {b"SEQ": 1, b"FLAGS": (b"foo",)},
+            9: {b"SEQ": 5, b"FLAGS": (b"bar",)},
+        }
+        assert self.client._imap._command.call_args[0][2] == b"3,9"
+
+    def test_empty_generator_of_ids(self):
+        assert self.client.fetch((i for i in []), ["FLAGS"]) == {}
+        self.client._imap._command.assert_not_called()
+
     def test_star_is_highest_id_in_response(self):
         out = self.fetch(
             "2:*",

@@ -1442,6 +1442,7 @@ class IMAPClient:
         value may include fields not matching the original data query.
         It is up to the caller to handle that gracefully.
         """
+        messages = _reusable_message_ids(messages)
         if not messages:
             return {}
 
@@ -1848,6 +1849,7 @@ class IMAPClient:
 
         *cmd* is the STORE command to use (eg. '+FLAGS').
         """
+        messages = _reusable_message_ids(messages)
         if not messages:
             return {}
         if silent:
@@ -2028,6 +2030,15 @@ def _without_unsolicited(response, messages):
         for message_id in message_ids
         if message_id in sequence_set
     }
+
+
+def _reusable_message_ids(messages):
+    """Turn a one-shot iterable of message ids into a list, so it can be read
+    both to build a command and to filter the responses.
+    """
+    if isinstance(messages, (str, bytes, int)):
+        return messages
+    return list(messages)
 
 
 def join_message_ids(messages):

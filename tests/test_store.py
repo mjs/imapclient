@@ -123,6 +123,13 @@ class TestFlags:
         cc.assert_called_once_with("store", b"1:2", b"+FLAGS", "(foo)", uid=True)
         assert resp == {1: (b"foo",), 2: (b"foo",)}
 
+    def test_generator_of_ids(self):
+        cc = self.client._command_and_check
+        cc.return_value = [b"11 (FLAGS (foo) UID 1)", b"22 (FLAGS (foo) UID 2)"]
+        resp = self.client.add_flags((i for i in [1, 2]), "foo")
+        cc.assert_called_once_with("store", b"1,2", b"+FLAGS", "(foo)", uid=True)
+        assert resp == {1: (b"foo",), 2: (b"foo",)}
+
 
 class TestGmailLabels:
     @pytest.fixture(autouse=True)
