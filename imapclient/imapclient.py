@@ -1674,13 +1674,26 @@ class IMAPClient:
 
         Return a tuple of MailboxQuotaRoots and list of Quota associated
         """
+        # 8-bit bytes can't go through _normalise_folder(). They are left as
+        # they are and _raw_command() sends them as a literal.
+        if not isinstance(mailbox, bytes) or mailbox.isascii():
+            mailbox = to_bytes(self._normalise_folder(mailbox))
+
         quota_root_rep = self._raw_command_untagged(
-            b"GETQUOTAROOT", to_bytes(mailbox), uid=False, response_name="QUOTAROOT"
+            b"GETQUOTAROOT", mailbox, uid=False, response_name="QUOTAROOT"
         )
         quota_rep = self._imap.untagged_responses.pop("QUOTA", [])
         quota_root_rep = parse_response(quota_root_rep)
+
+        name = quota_root_rep[0]
+        if isinstance(name, int):
+            # An unquoted all-digit mailbox name is parsed as an int.
+            name = str(name)
+        elif self.folder_encode:
+            name = decode_utf7(name)
+
         quota_root = MailboxQuotaRoots(
-            to_unicode(quota_root_rep[0]), [to_unicode(q) for q in quota_root_rep[1:]]
+            to_unicode(name), [to_unicode(q) for q in quota_root_rep[1:]]
         )
         return quota_root, _parse_quota(quota_rep)
 
