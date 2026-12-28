@@ -55,14 +55,14 @@ project:
 - Sam Brightman (@sambrightman)
 - @ainuo-AI
 - @nietus 
-* Ahmed Haidar (@TheeCoderAhmed)
-* Leo (@radixun)
-* @KainanP
-* @marco8154
-* Mingsheng Fu (@baimocn)
-* Arav-Bhandari (@Arav-Bhandari)
-* Yanpeng Qi (@YanpengQi7)
-* Hikmetullah Çevik (@cleoanka)
-* Omar Mohamad (@omarmohelal)
-* Leo (@leo2783)
-* Harsh Narain (@hersh11)
+- Ahmed Haidar (@TheeCoderAhmed)
+- Leo (@radixun)
+- @KainanP
+- @marco8154
+- Mingsheng Fu (@baimocn)
+- Arav-Bhandari (@Arav-Bhandari)
+- Yanpeng Qi (@YanpengQi7)
+- Hikmetullah Çevik (@cleoanka)
+- Omar Mohamad (@omarmohelal)
+- Leo (@leo2783)
+- Harsh Narain (@hersh11)
