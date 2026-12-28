@@ -57,3 +57,11 @@ def test_ampersand():
 def test_decode_unterminated_shift(bad):
     with pytest.raises(UnicodeDecodeError):
         decode(bad)
+
+
+@pytest.mark.parametrize(
+    "bad", (b"&Jjo!-", b"&Jjo&-", b"&Jjo -", b"&Jjo/-", b"foo&Jjo\x00-")
+)
+def test_decode_invalid_shift_character(bad):
+    with pytest.raises(UnicodeDecodeError):
+        decode(bad)

@@ -72,7 +72,7 @@ def decode(s: Union[bytes, str]) -> str:
     res = []
     # Store base64 substring that will be decoded once stepping on end shift character
     b64_buffer = bytearray()
-    for c in s:
+    for i, c in enumerate(s):
         # Shift character without anything in buffer -> starts storing base64 substring
         if c == AMPERSAND_ORD and not b64_buffer:
             b64_buffer.append(c)
@@ -86,6 +86,23 @@ def decode(s: Union[bytes, str]) -> str:
             b64_buffer = bytearray()
         # Still buffering between the shift character and the shift back to ASCII
         elif b64_buffer:
+            # A shift sequence may only contain modified base64 characters
+            # (RFC 3501 section 5.1.3). Anything else is malformed; passing
+            # it to the UTF-7 codec would silently treat it as the end of
+            # the sequence and keep the rest as literal text.
+            if not (
+                ord("A") <= c <= ord("Z")
+                or ord("a") <= c <= ord("z")
+                or ord("0") <= c <= ord("9")
+                or c in (ord("+"), ord(","))
+            ):
+                raise UnicodeDecodeError(
+                    "utf-7",
+                    s,
+                    i,
+                    i + 1,
+                    "invalid character in shift sequence",
+                )
             b64_buffer.append(c)
         # No buffer initialized yet, should be an ASCII printable char
         else:
