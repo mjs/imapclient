@@ -814,9 +814,11 @@ class IMAPClient:
         """
         # Detect folder by looking for known attributes
         # TODO: avoid listing all folders by using extended LIST (RFC6154)
-        for folder in self.list_folders():
-            if folder and len(folder[0]) > 0 and folder_flag in folder[0]:
-                return folder[2]
+        # Attributes are case-insensitive (RFC3501, section 9)
+        wanted = folder_flag.lower()
+        for flags, _, name in self.list_folders():
+            if any(isinstance(f, bytes) and f.lower() == wanted for f in flags):
+                return name
 
         # Detect folder by looking for common names
         # We only look for folders in the "personal" namespace of the user

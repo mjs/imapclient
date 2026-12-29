@@ -301,6 +301,22 @@ class TestFindSpecialFolder:
 
         assert folder == "Sent"
 
+    @pytest.mark.parametrize("attribute", [b"\\Sent", b"\\SENT", b"\\sent"])
+    def test_find_special_folder_ignores_attribute_case(self, attribute):
+        self.client._cached_capabilities = (b"SPECIAL-USE",)
+        self.client._imap._simple_command.return_value = ("OK", [b"something"])
+        self.client._imap._untagged_response.return_value = (
+            "LIST",
+            [
+                b'(\\HasNoChildren) "/" "Sent"',
+                b"(\\HasNoChildren " + attribute + b') "/" "Gesendet"',
+            ],
+        )
+
+        folder = self.client.find_special_folder(b"\\Sent")
+
+        assert folder == "Gesendet"
+
     def test_find_special_folder_without_special_use_nor_namespace(self):
         self.client._cached_capabilities = (b"FOO",)
         self.client._imap._simple_command.return_value = ("OK", [b"something"])
