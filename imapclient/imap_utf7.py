@@ -57,6 +57,14 @@ def encode(s: Union[str, bytes]) -> bytes:
 
 AMPERSAND_ORD = ord("&")
 DASH_ORD = ord("-")
+PLUS_ORD = ord("+")
+COMMA_ORD = ord(",")
+UPPER_A_ORD = ord("A")
+UPPER_Z_ORD = ord("Z")
+LOWER_A_ORD = ord("a")
+LOWER_Z_ORD = ord("z")
+ZERO_ORD = ord("0")
+NINE_ORD = ord("9")
 
 
 def decode(s: Union[bytes, str]) -> str:
@@ -91,10 +99,10 @@ def decode(s: Union[bytes, str]) -> str:
             # it to the UTF-7 codec would silently treat it as the end of
             # the sequence and keep the rest as literal text.
             if not (
-                ord("A") <= c <= ord("Z")
-                or ord("a") <= c <= ord("z")
-                or ord("0") <= c <= ord("9")
-                or c in (ord("+"), ord(","))
+                UPPER_A_ORD <= c <= UPPER_Z_ORD
+                or LOWER_A_ORD <= c <= LOWER_Z_ORD
+                or ZERO_ORD <= c <= NINE_ORD
+                or c in (PLUS_ORD, COMMA_ORD)
             ):
                 raise UnicodeDecodeError(
                     "utf-7",
