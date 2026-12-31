@@ -700,7 +700,8 @@ class IMAPClient:
                 parts.append(item)
             else:
                 converted = []
-                for prefix, separator in item:
+                # Extension data may follow the pair (RFC 2342, section 5)
+                for prefix, separator, *_ in item:
                     if self.folder_encode:
                         prefix = decode_utf7(prefix)
                     converted.append((prefix, to_unicode(separator)))
@@ -821,7 +822,7 @@ class IMAPClient:
         # Detect folder by looking for common names
         # We only look for folders in the "personal" namespace of the user
         if self.has_capability("NAMESPACE"):
-            personal_namespaces = self.namespace().personal
+            personal_namespaces = self.namespace().personal or ()
         else:
             personal_namespaces = _POPULAR_PERSONAL_NAMESPACES
 

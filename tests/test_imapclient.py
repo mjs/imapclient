@@ -315,6 +315,17 @@ class TestFindSpecialFolder:
 
         assert folder == "Sent Items"
 
+    def test_find_special_folder_without_personal_namespace(self):
+        self.client._cached_capabilities = (b"NAMESPACE",)
+        self.client._imap.namespace.return_value = ("OK", [b'NIL NIL (("" "."))'])
+        self.client._imap._simple_command.return_value = ("OK", [b"something"])
+        self.client._imap._untagged_response.return_value = (
+            "LIST",
+            [b'(\\HasNoChildren) "." "comp.mail.imap"'],
+        )
+
+        assert self.client.find_special_folder(b"\\Sent") is None
+
     def test_special_folder_flags_exported_by_package(self):
         for name, flag in [
             ("ALL", rb"\All"),
@@ -1202,6 +1213,11 @@ class TestNamespace:
             (("~", "/"),),
             (("#shared/", "/"), ("#public/", "/"), ("#ftp/", "/"), ("#news.", ".")),
         )
+
+    def test_extension_data_is_ignored(self):
+        # Example 5.6 of RFC 2342
+        self.set_return(b'(("" "/")("#mh/" "/" "X-PARAM" ("FLAG1" "FLAG2"))) NIL NIL')
+        assert self.client.namespace() == ((("", "/"), ("#mh/", "/")), None, None)
 
 
 class TestCapabilities:
