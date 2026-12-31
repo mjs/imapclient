@@ -211,6 +211,21 @@ class TestListFolders:
         )
         assert folders == [((b"\\HasNoChildren",), b"/", folder_name)]
 
+    def test_unquoted_nil_folder_name(self):
+        # An unquoted NIL is parsed as None by the generic response
+        # parser, but as a mailbox name it is a folder called "NIL".
+        folders = self.client._proc_folder_list([b'(\HasNoChildren) "/" NIL'])
+        assert folders == [((b"\HasNoChildren",), b"/", "NIL")]
+
+    def test_unquoted_leading_zero_folder_name(self):
+        folders = self.client._proc_folder_list([b'(\HasNoChildren) "/" 012345'])
+        assert folders == [((b"\HasNoChildren",), b"/", "012345")]
+
+    def test_nil_delimiter(self):
+        # NIL as the delimiter still means there is no delimiter.
+        folders = self.client._proc_folder_list([b"(\HasNoChildren) NIL INBOX"])
+        assert folders == [((b"\HasNoChildren",), None, "INBOX")]
+
     def test_mixed(self):
         folders = self.client._proc_folder_list(
             [
