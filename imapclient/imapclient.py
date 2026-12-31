@@ -789,7 +789,13 @@ class IMAPClient:
         ret = []
         parsed = parse_response(folder_data)
         for flags, delim, name in chunk(parsed, size=3):
-            if isinstance(name, int):
+            if name is None:
+                # An unquoted NIL mailbox name is parsed as None, but
+                # in this position it can only be a folder actually
+                # called "NIL" (the delimiter, where NIL is
+                # meaningful, is the previous item).
+                name = "NIL" if self.folder_encode else b"NIL"
+            elif isinstance(name, int):
                 # Some IMAP implementations return integer folder names
                 # with quotes. These get parsed to ints so convert them
                 # back to strings.
