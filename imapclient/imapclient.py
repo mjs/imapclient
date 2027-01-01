@@ -18,7 +18,7 @@ from operator import itemgetter
 from time import monotonic
 from typing import Iterable, List, Optional, Union
 
-from . import exceptions, imap4, response_lexer, tls
+from . import exceptions, imap4, tls
 from .datetime_util import datetime_to_INTERNALDATE, format_criteria_date
 from .imap_utf7 import decode as decode_utf7
 from .imap_utf7 import encode as encode_utf7
@@ -1629,7 +1629,12 @@ class IMAPClient:
         access controls for *folder*.
         """
         data = self._command_and_check("getacl", self._normalise_folder(folder))
-        parts = list(response_lexer.TokenSource(data))
+        # Identifiers and rights are strings, but the parser returns an
+        # unquoted string of digits as an int and an unquoted NIL as None.
+        parts = [
+            b"NIL" if part is None else _maybe_int_to_bytes(part)
+            for part in parse_response(data)
+        ]
         parts = parts[1:]  # First item is folder name
         return [(parts[i], parts[i + 1]) for i in range(0, len(parts), 2)]
 
@@ -1640,6 +1645,9 @@ class IMAPClient:
         Set *what* to an empty string to remove an ACL. Returns the
         server response string.
         """
+        # imaplib only quotes *who* since Python 3.14.
+        if isinstance(who, (str, bytes)) and not _is_quoted(to_bytes(who)):
+            who = _quoted.maybe(to_bytes(who))
         # imaplib would send nothing for an empty argument, so quote it.
         return self._command_and_check(
             "setacl", self._normalise_folder(folder), who, what or '""', unpack=True
@@ -1988,6 +1996,9 @@ _literal = literal  # old private name, kept for callers that imported it
 # a search key or argument without quoting. An unquoted "{n}" at the end
 # of a value is read by the server as a literal it must wait for.
 _needs_quoting = re.compile(rb"[\x00-\x20\x7f(){]").search
+
+
+_is_quoted = re.compile(rb'"(?:[^"\\]|\\.)*"').fullmatch
 
 
 class _quoted(bytes):
