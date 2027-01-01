@@ -572,6 +572,28 @@ class TestAclMethods:
         acl = self.client.getacl("INBOX")
         assert list(acl) == [(b"Fred", b"rwipslda"), (b"Sally", b"rwip")]
 
+    def test_getacl_quoted_strings(self):
+        self.client._imap.getacl.return_value = (
+            "OK",
+            [b'INBOX "John Smith" lrswi bob "" 1001 lr 0123 r NIL r'],
+        )
+
+        assert self.client.getacl("INBOX") == [
+            (b"John Smith", b"lrswi"),
+            (b"bob", b""),
+            (b"1001", b"lr"),
+            (b"0123", b"r"),
+            (b"NIL", b"r"),
+        ]
+
+    def test_getacl_literal(self):
+        self.client._imap.getacl.return_value = (
+            "OK",
+            [(b"INBOX {10}", b"John Smith"), b" lrswi"],
+        )
+
+        assert self.client.getacl("INBOX") == [(b"John Smith", b"lrswi")]
+
     def test_setacl(self):
         self.client._imap.setacl.return_value = ("OK", [b"SETACL done"])
 
@@ -581,6 +603,26 @@ class TestAclMethods:
             b'"folder"', sentinel.who, sentinel.what
         )
         assert response == b"SETACL done"
+
+    @pytest.mark.parametrize(
+        "who, sent",
+        [
+            (b"John Smith", b'"John Smith"'),
+            ("John Smith", b'"John Smith"'),
+            (b'a"b\\c', b'"a\\"b\\\\c"'),
+            # Already quoted, which was needed before
+            (b'"John Smith"', b'"John Smith"'),
+            ('"John Smith"', '"John Smith"'),
+            (b"bob", b"bob"),
+            ("bob", b"bob"),
+        ],
+    )
+    def test_setacl_quotes_who(self, who, sent):
+        self.client._imap.setacl.return_value = ("OK", [b"SETACL done"])
+
+        self.client.setacl("folder", who, "lr")
+
+        self.client._imap.setacl.assert_called_with(b'"folder"', sent, "lr")
 
     def test_setacl_empty_rights(self):
         self.client._imap.setacl.return_value = ("OK", [b"SETACL done"])
